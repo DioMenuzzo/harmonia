@@ -18,15 +18,16 @@
 <BorderPane prefHeight="680.0" prefWidth="1150.0" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.hospital.harmonia.controller.TechnicalSupportController">
 
     <top>
-        <HBox alignment="CENTER_RIGHT" prefHeight="32.0" prefWidth="900.0" spacing="12.0" style="-fx-background-color: white;">
+        <HBox alignment="CENTER_LEFT" prefHeight="32.0" prefWidth="900.0" spacing="12.0" style="-fx-background-color: white;">
+            <padding>
+                <Insets top="16" right="24" bottom="8" left="24" />
+            </padding>
             <Button alignment="CENTER_RIGHT" onAction="#onBack" text="◀ Voltar">
                 <font>
                     <Font name="Microsoft YaHei UI" size="12.0" />
                 </font>
-                <HBox.margin>
-                    <Insets right="5.0" />
-                </HBox.margin>
             </Button>
+            <Label text="Assistência Técnica" styleClass="title" />
         </HBox>
     </top>
 
@@ -197,12 +198,12 @@
                             <VBox.margin>
                                 <Insets top="4.0" />
                             </VBox.margin>
-                            <Button onAction="#onAttachNote" prefHeight="28.0" styleClass="secondary-button" stylesheets="@../css/styles.css" text="ANEXAR NOTA" textFill="WHITE">
+                            <Button onAction="#onAttachNote" prefHeight="28.0" styleClass="secondary-button" stylesheets="@../css/styles.css" text="ANEXAR NOTA">
                                 <font>
                                     <Font name="Microsoft YaHei UI" size="11.0" />
                                 </font>
                             </Button>
-                            <Button onAction="#onOpenNote" prefHeight="28.0" styleClass="secondary-button" stylesheets="@../css/styles.css" text="ABRIR NOTA" textFill="WHITE">
+                            <Button onAction="#onOpenNote" prefHeight="28.0" styleClass="secondary-button" stylesheets="@../css/styles.css" text="ABRIR NOTA">
                                 <font>
                                     <Font name="Microsoft YaHei UI" size="11.0" />
                                 </font>
@@ -213,12 +214,12 @@
                             <VBox.margin>
                                 <Insets top="14.0" />
                             </VBox.margin>
-                            <Button fx:id="saveButton" onAction="#onSave" prefHeight="30.0" prefWidth="95.0" styleClass="secondary-button" stylesheets="@../css/styles.css" text="SALVAR" textFill="WHITE">
+                            <Button fx:id="saveButton" onAction="#onSave" prefHeight="30.0" prefWidth="95.0" styleClass="primary-button" stylesheets="@../css/styles.css" text="SALVAR">
                                 <font>
                                     <Font name="Microsoft YaHei UI" size="12.0" />
                                 </font>
                             </Button>
-                            <Button onAction="#onClearForm" prefHeight="30.0" prefWidth="95.0" styleClass="secondary-button" stylesheets="@../css/styles.css" text="LIMPAR" textFill="WHITE">
+                            <Button onAction="#onClearForm" prefHeight="30.0" prefWidth="95.0" styleClass="secondary-button" stylesheets="@../css/styles.css" text="LIMPAR">
                                 <font>
                                     <Font name="Microsoft YaHei UI" size="12.0" />
                                 </font>
@@ -252,9 +253,19 @@
                         <ComboBox fx:id="equipmentFilterStatusCombo" prefWidth="130.0" />
                         <ComboBox fx:id="equipmentFilterActiveCombo" prefWidth="110.0" />
                     </HBox>
+                    <HBox alignment="CENTER_LEFT" spacing="8.0">
+                        <VBox.margin>
+                            <Insets top="4.0" />
+                        </VBox.margin>
+                        <Label text="Relatório por período:" />
+                        <DatePicker fx:id="reportStartDatePicker" prefWidth="130.0" />
+                        <Label text="a" />
+                        <DatePicker fx:id="reportEndDatePicker" prefWidth="130.0" />
+                        <Button onAction="#onGenerateReport" styleClass="primary-button" stylesheets="@../css/styles.css" text="GERAR RELATÓRIO (PDF)" />
+                        <Label fx:id="reportStatusLabel" style="-fx-font-size: 11px;" wrapText="true" />
+                    </HBox>
                     <TableView fx:id="equipmentTable" VBox.vgrow="ALWAYS">
                         <columns>
-                            <TableColumn fx:id="idColumn" prefWidth="40" text="ID" />
                             <TableColumn fx:id="typeColumn" prefWidth="100.0" text="Tipo" />
                             <TableColumn fx:id="modelColumn" prefWidth="120.0" text="Modelo" />
                             <TableColumn fx:id="brandColumn" prefWidth="90.0" text="Marca" />

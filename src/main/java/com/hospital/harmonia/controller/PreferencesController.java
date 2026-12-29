@@ -2,32 +2,31 @@ package com.hospital.harmonia.controller;
 
 import com.hospital.harmonia.App;
 import com.hospital.harmonia.model.User;
-import com.hospital.harmonia.service.UserService;
-import com.hospital.harmonia.util.AlertUtil;
 import com.hospital.harmonia.util.SessionManager;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.stage.FileChooser;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.io.IOException;
 import java.net.URL;
 import java.util.ResourceBundle;
 
+/**
+ * Read-only account info screen, open to every logged-in user (no role
+ * check -- see HubController.onPreferences). Used to also let the user
+ * change their own profile picture here (Escolher imagem.../Salvar); that
+ * was removed in dez/2026 since accounts belong to a hospital sector, not
+ * an individual -- the CIAU admin now changes a profile picture for any
+ * account from Gerenciar Usuários instead (see
+ * UserManagementController.onChangePhoto). Nothing on this screen is
+ * editable anymore, so there's no Salvar button.
+ */
 public class PreferencesController implements Initializable {
-
-    private static final Logger log = LoggerFactory.getLogger(PreferencesController.class);
 
     @FXML private ImageView profileImagePreview;
     @FXML private Label userInfoLabel;
-
-    private final UserService userService = new UserService();
-    private File selectedPhotoFile;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -39,35 +38,6 @@ public class PreferencesController implements Initializable {
             if (photo.exists()) {
                 profileImagePreview.setImage(new Image(photo.toURI().toString()));
             }
-        }
-    }
-
-    @FXML
-    private void onChoosePhoto() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Selecionar foto de perfil");
-        chooser.getExtensionFilters().add(
-                new FileChooser.ExtensionFilter("Imagens", "*.png", "*.jpg", "*.jpeg"));
-        File file = chooser.showOpenDialog(App.getMainStage());
-        if (file != null) {
-            selectedPhotoFile = file;
-            profileImagePreview.setImage(new Image(file.toURI().toString()));
-        }
-    }
-
-    @FXML
-    private void onSave() {
-        User user = SessionManager.getLoggedInUser();
-        try {
-            if (selectedPhotoFile != null) {
-                String savedPath = userService.updateProfilePicture(user.getId(), selectedPhotoFile.toPath());
-                user.setProfilePicturePath(savedPath);
-            }
-            AlertUtil.info("Preferências", "Preferências salvas com sucesso.");
-            onBack();
-        } catch (IOException e) {
-            log.error("Failed to save profile picture for userId={}", user.getId(), e);
-            AlertUtil.error("Erro", "Não foi possível salvar a foto de perfil: " + e.getMessage());
         }
     }
 

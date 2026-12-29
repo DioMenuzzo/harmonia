@@ -79,6 +79,21 @@ public class UserDaoImpl implements UserDao {
     }
 
     @Override
+    public void updateRole(int userId, Role newRole) {
+        String sql = "UPDATE usuarios SET perfil = ? WHERE id = ?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, newRole.name());
+            stmt.setInt(2, userId);
+            stmt.executeUpdate();
+            log.info("Role updated for userId={}: newRole={}", userId, newRole);
+        } catch (SQLException e) {
+            log.error("Failed to update role for userId={}", userId, e);
+            throw new DataAccessException("Erro ao atualizar perfil do usuário " + userId, e);
+        }
+    }
+
+    @Override
     public List<User> findAll() {
         List<User> result = new ArrayList<>();
         try (Connection conn = DatabaseConfig.getConnection();
@@ -211,16 +226,16 @@ public class UserDaoImpl implements UserDao {
     }
 
     @Override
-    public void updateCredentials(int userId, String newUsername, String newPasswordHash) {
-        if (newUsername == null && newPasswordHash == null) {
+    public void updateCredentials(int userId, String newUsername, String newDisplayName, String newPasswordHash) {
+        if (newUsername == null && newDisplayName == null && newPasswordHash == null) {
             return;
         }
-        // One connection, one transaction for both fields: updateUsername()
+        // One connection, one transaction for every field: updateUsername()
         // and updatePasswordHash() above each open/commit their own
         // connection, so calling them back to back (the old behavior) could
         // commit the username change and then fail on the password change,
         // leaving the account with a new username but the old password with
-        // no way to tell from the screen that only half the change took.
+        // no way to tell from the screen that only part of the change took.
         try (Connection conn = DatabaseConfig.getConnection()) {
             conn.setAutoCommit(false);
             try {
@@ -228,6 +243,14 @@ public class UserDaoImpl implements UserDao {
                     try (PreparedStatement stmt = conn.prepareStatement(
                             "UPDATE usuarios SET nome_usuario = ? WHERE id = ?")) {
                         stmt.setString(1, newUsername);
+                        stmt.setInt(2, userId);
+                        stmt.executeUpdate();
+                    }
+                }
+                if (newDisplayName != null) {
+                    try (PreparedStatement stmt = conn.prepareStatement(
+                            "UPDATE usuarios SET nome_exibicao = ? WHERE id = ?")) {
+                        stmt.setString(1, newDisplayName);
                         stmt.setInt(2, userId);
                         stmt.executeUpdate();
                     }
@@ -241,8 +264,8 @@ public class UserDaoImpl implements UserDao {
                     }
                 }
                 conn.commit();
-                log.info("Credentials updated for userId={} (username changed={}, password changed={})",
-                        userId, newUsername != null, newPasswordHash != null);
+                log.info("Credentials updated for userId={} (username changed={}, display name changed={}, password changed={})",
+                        userId, newUsername != null, newDisplayName != null, newPasswordHash != null);
             } catch (SQLException e) {
                 conn.rollback();
                 if (SQLSTATE_UNIQUE_VIOLATION.equals(e.getSQLState())) {

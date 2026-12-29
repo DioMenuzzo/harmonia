@@ -6,6 +6,8 @@
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TableColumn?>
@@ -55,8 +57,25 @@
                         <Label text="Editar credenciais" styleClass="subtitle"/>
                         <Label fx:id="selectedUserLabel" wrapText="true"/>
 
+                        <HBox alignment="CENTER_LEFT" spacing="10">
+                            <ImageView fx:id="selectedUserPhotoView" fitHeight="56" fitWidth="56">
+                                <image>
+                                    <Image url="@/images/default-profile.png"/>
+                                </image>
+                            </ImageView>
+                            <Button onAction="#onChangePhoto" styleClass="secondary-button" stylesheets="@../css/styles.css" text="Alterar foto..."/>
+                        </HBox>
+                        <Label style="-fx-text-fill: #777777; -fx-font-size: 11px;"
+                               text="A foto de perfil é da conta (setor), não da pessoa -- só o administrador pode trocá-la." wrapText="true"/>
+
                         <Label text="Novo nome de usuário (opcional)"/>
                         <TextField fx:id="newUsernameField"/>
+
+                        <Label text="Novo nome de exibição (opcional)"/>
+                        <TextField fx:id="newDisplayNameField"/>
+
+                        <Label text="Perfil"/>
+                        <ComboBox fx:id="newRoleCombo" maxWidth="Infinity"/>
 
                         <Label text="Nova senha (opcional)"/>
                         <PasswordField fx:id="newPasswordField"/>
@@ -64,7 +83,7 @@
                         <Label text="Confirmar nova senha"/>
                         <PasswordField fx:id="confirmPasswordField"/>
 
-                        <Button text="ATUALIZAR" styleClass="primary-button" stylesheets="@../css/styles.css" onAction="#onUpdateCredentials"/>
+                        <Button text="ATUALIZAR" styleClass="secondary-button" stylesheets="@../css/styles.css" onAction="#onUpdateCredentials"/>
                         <Label fx:id="statusLabel" wrapText="true"/>
                     </VBox>
 
@@ -79,7 +98,7 @@
                         <CheckBox fx:id="permissionsAgendaCheck" disable="true" text="Agenda Telefônica"/>
                         <CheckBox fx:id="permissionsTechnicalSupportCheck" disable="true" text="Assistência Técnica"/>
 
-                        <Button styleClass="primary-button" stylesheets="@../css/styles.css" text="SALVAR PERMISSÕES" onAction="#onSavePermissions"/>
+                        <Button styleClass="secondary-button" stylesheets="@../css/styles.css" text="SALVAR PERMISSÕES" onAction="#onSavePermissions"/>
                         <Label fx:id="permissionsStatusLabel" wrapText="true"/>
                     </VBox>
 

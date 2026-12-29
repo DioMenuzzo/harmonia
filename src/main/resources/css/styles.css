@@ -17,6 +17,29 @@
     -fx-selection-bar-text: black;
 }
 
+/* Belt-and-suspenders for the same selected-row readability issue above:
+   -fx-selection-bar-text (on .root) covers every Cell's default Text node
+   via JavaFX's normal looked-up-color resolution, but a few tables (e.g.
+   Assistência Técnica's equipment list) additionally color whole rows
+   in-line (row.setStyle("-fx-background-color: ...")) to flag status
+   (inactive/pending repair -- see TechnicalSupportController.configureTable).
+   Inline styles win over stylesheet rules for the properties they set, and
+   in at least that case the selected row still came out white-on-blue in
+   testing despite -fx-selection-bar-text being black. These two rules force
+   it explicitly wherever a table/list/tree cell is selected, regardless of
+   how -fx-selection-bar-text resolved for that particular row. */
+.table-view .table-row-cell:selected .table-cell,
+.list-view .list-cell:selected,
+.tree-view .tree-cell:selected {
+    -fx-text-fill: black;
+}
+
+.table-view .table-row-cell:selected .text,
+.list-view .list-cell:selected .text,
+.tree-view .tree-cell:selected .text {
+    -fx-fill: black;
+}
+
 .title {
     -fx-font-size: 22px;
     -fx-font-weight: bold;
@@ -59,10 +82,26 @@
     -fx-font-weight: bold;
 }
 
+/* Main/important action in a screen (SALVAR, CADASTRAR, GERAR RELATÓRIO...).
+   Used to set white bold text with NO background color, which read as
+   near-invisible white-on-default-gray -- several screens worked around
+   that by using .secondary-button (black text) plus a manual
+   textFill="WHITE" override instead, which was just as invisible and
+   defeated secondary-button's own black text. Giving primary-button an
+   actual background fixes both: buttons already using it correctly
+   (saveCategoryButton in Agenda/Refeitório, CADASTRAR, GERAR RELATÓRIO...)
+   now render as intended, and the worked-around ones were switched to
+   plain primary-button too (dez/2026). */
 .primary-button {
+    -fx-background-color: #21597f;
     -fx-text-fill: white;
     -fx-font-weight: bold;
     -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+
+.primary-button:hover {
+    -fx-background-color: #184563;
 }
 
 .secondary-button {

@@ -1,9 +1,9 @@
 # Harmonia
 
-A modular desktop management system built for a hospital's cafeteria, IT asset
-disposal, equipment technical-support, and internal phone-directory workflows.
+A modular desktop management system built for a hospital's cafeteria,
+equipment technical-support, and internal phone-directory workflows.
 
-**Stack:** Java 17 · JavaFX 21 · PostgreSQL · JasperReports · HikariCP · Maven
+**Stack:** Java 17 · JavaFX 21 · PostgreSQL · MongoDB (audit log) · JasperReports · HikariCP · Maven
 
 > Full step-by-step environment setup for Windows/Eclipse, database
 > configuration, and a scalability discussion are also available in the
@@ -11,7 +11,7 @@ disposal, equipment technical-support, and internal phone-directory workflows.
 
 ## Overview
 
-Harmonia is a single-workstation JavaFX desktop application with four
+Harmonia is a single-workstation JavaFX desktop application with three
 independent modules, each gated by a per-account access flag (see
 **Access control** below):
 
@@ -20,15 +20,59 @@ independent modules, each gated by a per-account access flag (see
 | **Cafeteria** (Refeitorio) | Fully implemented | Registers contracted employees (grouped by a dedicated category registry), logs their meals (type/price auto-derived from the time of day), configures meal prices, bulk-imports employees/meals from `.txt` files, and generates PDF and XLSX spend reports per period, filterable by category, meal type and employee. |
 | **Technical Support** (Assistência Técnica) | Fully implemented | Tracks any equipment (printers, notebooks, projectors, monitors, ...) sent out for repair, its warranty (in days) and attachment, and its return. Formerly a printers-only module ("Impressoras") -- generalized and renamed; the old printer-only classes were removed. |
 | **Phone Directory** (Agenda Telefônica) | Fully implemented | Hospital sectors, doctors, partner institutions, ambulance/transport services and any other useful phone number, with its own category registry. Replaces the standalone "Agenda v2.0" Excel spreadsheet the front desk used before. |
-| **Asset Disposal** (Descarte de Ativos) | Service layer implemented; screen is a placeholder | Looks up an asset in an external database, issues a technical disposal report, and exports it to PDF. |
 
-There is also a **Gerenciar Usuários** screen (CIAU accounts only) for
-creating accounts and editing which of the four modules each one can open.
+There is also a **Gerenciar Usuários** screen (ADMINISTRADOR accounts only) for
+creating accounts and editing which of the three modules each one can open,
+and a **Preferências** screen (any account) for self-service profile picture
+and settings.
 
 Every screen and every user-facing message is in Portuguese (the system's
 audience is Brazilian hospital staff); the codebase itself — class, method and
 variable names, comments — is in English, so the project can be read,
 reviewed, and contributed to by any Java developer regardless of language.
+
+## Screenshots
+
+> Real names, badge numbers and phone numbers visible in the underlying
+> screens are blurred in every image below before being committed here, since
+> the data belongs to actual hospital staff and contacts (see **Known
+> limitations** below for the same reasoning applied to the Phone Directory's
+> imported contacts).
+
+<p align="center">
+  <img src="docs/screenshots/hub.png" width="440" alt="Hub / main menu"/>
+</p>
+
+### Cafeteria (Refeitório)
+
+<p align="center">
+  <img src="docs/screenshots/refeitorio-colaboradores.png" width="440" alt="Cafeteria - employee registration"/>
+  <img src="docs/screenshots/refeitorio-refeicoes.png" width="440" alt="Cafeteria - meal logging"/>
+</p>
+<p align="center">
+  <img src="docs/screenshots/refeitorio-categorias.png" width="440" alt="Cafeteria - category registry"/>
+  <img src="docs/screenshots/refeitorio-relatorios.png" width="440" alt="Cafeteria - period spend report"/>
+</p>
+
+### Technical Support (Assistência Técnica)
+
+<p align="center">
+  <img src="docs/screenshots/assistencia-tecnica.png" width="440" alt="Technical Support module"/>
+</p>
+
+### Phone Directory (Agenda Telefônica)
+
+<p align="center">
+  <img src="docs/screenshots/agenda-telefonica-contatos.png" width="440" alt="Phone Directory - contacts"/>
+  <img src="docs/screenshots/agenda-telefonica-categorias.png" width="440" alt="Phone Directory - category registry"/>
+</p>
+
+### User Management (Gerenciar Usuários)
+
+<p align="center">
+  <img src="docs/screenshots/usuarios.png" width="440" alt="User Management - account credentials and profile"/>
+  <img src="docs/screenshots/usuarios-permissoes.png" width="440" alt="User Management - module permissions"/>
+</p>
 
 ## Architecture
 
@@ -46,8 +90,9 @@ dao/ + impl/  Data access (plain JDBC + HikariCP). One interface per
 model/        Plain data classes (entities / enums).
 util/         Cross-cutting helpers: password hashing, alerts, PDF/HTML
               report generation, session state.
-config/       Database connection pooling (HikariCP), lazily and
-              independently for the main and the external database.
+config/       Database connection pooling (HikariCP) for PostgreSQL, plus a
+              lazily-initialized MongoDB client for the audit log (see
+              DatabaseConfig / MongoConfig).
 ```
 
 A request flows one direction only: `controller -> service -> dao -> database`.
@@ -66,13 +111,66 @@ different groups on a billing report or a contact list.
 Each account (`usuarios`) has three independent flags --
 `acesso_refeitorio`, `acesso_agenda_telefonica` and
 `acesso_assistencia_tecnica` -- editable per account on the **Gerenciar
-Usuários** screen. `perfil` (RH/FINANCEIRO/CIAU) no longer determines module
-access by itself the way it originally did; it now only labels the account
-(shown in the users table) and gates the Gerenciar Usuários screen itself,
-which stays role-based and CIAU-only on purpose -- it is the screen that
+Usuários** screen. `perfil` (USUARIO/ADMINISTRADOR) no longer determines
+module access by itself the way it originally did; it now only labels the
+account (shown in the users table) and gates the Gerenciar Usuários screen
+itself, which stays role-based and ADMINISTRADOR-only on purpose -- it is the screen that
 hands out every other permission, so letting it be self/other-granted
 through the same checkbox list it controls would be a privilege-escalation
 hole.
+
+## Audit log
+
+Every sensitive action taken from the **Gerenciar Usuários** screen is
+recorded to a MongoDB collection (`audit_log`) via `AuditLogService`:
+
+- Account deactivation (`EXCLUSAO`, soft-delete) and reactivation (`REATIVACAO`)
+- Module-permission changes (`PERMISSAO_ALTERADA`) -- records the new value of
+  all three access flags
+- Username/password changes on another account (`CREDENCIAIS_ALTERADAS`) --
+  records *whether* the username and/or password changed, never the new
+  values themselves
+
+Each entry (`AuditLogEntry`) carries who performed the action (the logged-in
+ADMINISTRADOR account), on which target account, when, and a short free-text detail.
+MongoDB was chosen over a Postgres table here specifically because each kind
+of action carries a different shape of detail, which is awkward to model as
+fixed SQL columns.
+
+This is intentionally a **best-effort, secondary concern**: a failure to
+write the audit entry (e.g. the MongoDB cluster is unreachable) is caught and
+logged locally, and never blocks or fails the original user-management
+action. Creating an account (`Criar Conta de Usuário`) and listing accounts
+are not audited, since they aren't considered sensitive changes to an
+*existing* account.
+
+## Use Case Diagrams
+
+Four actors interact with the system: a generic account can be granted any
+combination of the three module-access flags described above (Refeitório,
+Agenda Telefônica, Assistência Técnica), while only an **ADMINISTRADOR**
+account can reach **Gerenciar Usuários** — the screen that grants those very
+flags to everyone else.
+
+### System overview
+
+![System overview use case diagram](docs/diagrams/uc_overview.svg)
+
+### Cafeteria (Refeitório)
+
+![Cafeteria use case diagram](docs/diagrams/uc_cafeteria.svg)
+
+### Technical Support (Assistência Técnica)
+
+![Technical Support use case diagram](docs/diagrams/uc_assistencia.svg)
+
+### Phone Directory (Agenda Telefônica)
+
+![Phone Directory use case diagram](docs/diagrams/uc_agenda.svg)
+
+### User Management (Gerenciar Usuários)
+
+![User Management use case diagram](docs/diagrams/uc_usuarios.svg)
 
 ## Prerequisites
 
@@ -80,33 +178,37 @@ hole.
 - Maven 3.8+ (or an IDE with Maven support -- the project was developed in
   Eclipse with the "Enterprise Java and Web Developers" package)
 - PostgreSQL 13+
+- MongoDB (local install or a free-tier Atlas cluster) -- only needed for the
+  audit log; the rest of the application works without it (see **Audit log**)
 
 ## Configuration
 
 Database credentials are read from `src/main/resources/db.properties`, with
 optional overrides from environment variables (`DB_URL`, `DB_USER`,
-`DB_PASSWORD`, `EXTERNAL_DB_URL`, `EXTERNAL_DB_USER`, `EXTERNAL_DB_PASSWORD`) --
+`DB_PASSWORD`, `MONGO_URI`, `MONGO_DATABASE`) --
 **prefer the environment variables in any shared or production environment**,
 so credentials never need to be committed to version control.
 
 ```properties
-db.url=jdbc:postgresql://localhost:5432/sysgest_hospital
+db.url=jdbc:postgresql://localhost:5432/harmonia
 db.user=postgres
 db.password=your_password_here
+
+mongo.uri=mongodb://localhost:27017
+mongo.database=harmonia_audit
 ```
 
-The external database (used only by the Asset Disposal module to look up
-existing assets) is configured independently and is allowed to be unavailable
-without breaking the rest of the application -- see the comment on
-`DatabaseConfig` for why the two connection pools are initialized lazily and
-separately.
+The MongoDB connection is configured independently from PostgreSQL and
+connects lazily (only on the first write), so a misconfigured or unreachable
+Mongo cluster can't break anything else in the application at startup -- see
+**Audit log** above and the comment on `MongoConfig`.
 
 ## Running
 
 ```bash
 # 1. Create the database and load the schema
-createdb sysgest_hospital
-psql sysgest_hospital < src/main/resources/db/schema.sql
+createdb harmonia
+psql harmonia < src/main/resources/db/schema.sql
 
 # 2. Generate the bcrypt password hash for each seed user and update
 #    the "usuarios" table with it (see the class's own instructions)
@@ -146,6 +248,10 @@ shown as a Portuguese alert instead of failing silently.
   `INFO` for a leaner production log by editing the single `<logger>` element
   in `logback.xml` -- no code changes needed.
 
+Note this is operational logging (for debugging), separate from the
+MongoDB-backed **audit log** above (for accountability on sensitive
+user-management actions).
+
 ## Testing
 
 ```bash
@@ -167,15 +273,14 @@ constructor used by the rest of the application. Coverage today includes:
 - `CategoryServiceTest` -- the category registry shared by employees.
 - `EquipmentServiceTest` -- Assistência Técnica's validation rules.
 - `UserServiceTest` -- account registration and per-module permission updates.
-- `AssetDisposalServiceTest` -- report generation against the external asset
-  lookup, ahead of the screen itself being implemented (see **Known
-  limitations** below).
 
 Not yet covered: any controller, any DAO implementation (the tests above use
-fakes, so the real SQL is never exercised by an automated test), and the
-Phone Directory's `ContactService`/`ContactCategoryService`, and
-`ReportFilters`. The same fake-DAO pattern used above can be extended to
-those.
+fakes, so the real SQL is never exercised by an automated test), the Phone
+Directory's `ContactService`/`ContactCategoryService`/`ReportFilters`, and
+`AuditLogService` itself (it talks directly to a real `MongoCollection`
+rather than going through an interface that could be faked -- worth
+revisiting if it grows more logic than a single `insertOne` call). The same
+fake-DAO pattern used above can be extended to the first two.
 
 ## Error handling
 
@@ -197,16 +302,16 @@ those.
 ```
 src/main/java/com/hospital/harmonia/
   App.java, Launcher.java     JavaFX application bootstrap
-  config/                     Database connection pooling (HikariCP)
-  model/                      Entities and enums (Employee, Meal, Contact, User, ...)
+  config/                     Database connection pooling (HikariCP) + MongoDB client
+  model/                      Entities and enums (Employee, Meal, Contact, User, AuditLogEntry, ...)
   dao/ and dao/impl/          Data access (plain JDBC)
-  service/                    Business rules and validation
+  service/                    Business rules and validation, incl. AuditLogService
   controller/                 JavaFX FXML screen controllers
   util/                       Password hashing, alerts, session, PDF/XLSX reports
 
 src/main/resources/
   fxml/          Screens (login, hub, cafeteria, technical support, phone
-                 directory, asset disposal, user management, preferences)
+                 directory, user management, preferences)
   css/           Visual styling
   reports/       JasperReports templates (.jrxml)
   db/            schema.sql, plus one-off migration scripts in migrations/
@@ -215,6 +320,10 @@ src/main/resources/
 
 src/test/java/com/hospital/harmonia/
   model/, util/, service/     JUnit 5 tests for the framework-independent layers
+
+docs/
+  screenshots/   Real screenshots of each screen (see Screenshots above)
+  diagrams/      Use Case Diagram SVGs (see Use Case Diagrams above)
 ```
 
 ## Known limitations & roadmap
@@ -229,9 +338,6 @@ src/test/java/com/hospital/harmonia/
   named `cpf`, even though it holds an internal registration/badge number,
   not an actual CPF -- renaming that column is part of the same future
   migration.
-- The **Asset Disposal** screen is a placeholder; its service/DAO layers are
-  fully implemented and tested at the persistence level (see
-  `AssetDisposalServiceTest`), only the JavaFX screen wiring is pending.
 - Locally attached files (profile photos, warranty attachments) are stored on
   the local filesystem (`fotos_perfil/`, `anexos_impressoras/`); moving to
   shared storage (a network folder, or an S3/MinIO bucket) is recommended
@@ -246,3 +352,8 @@ src/test/java/com/hospital/harmonia/
   import/standardization scripts are intentionally **not** committed to this
   repository, since they contain real contact data (names, phone numbers) for
   people and institutions tied to the hospital.
+- **The Asset Disposal module was removed.** An earlier version of this
+  project had a placeholder screen (and a fully implemented, tested service
+  layer behind it) for looking up an asset in an external database and
+  issuing a disposal report. It was dropped in favor of focusing on the three
+  modules actually in use, in order to make room for the audit log instead.

@@ -28,13 +28,18 @@
                 <Image url="@/images/default-profile.png"/>
             </image>
         </ImageView>
-        <Button text="Escolher imagem..." onAction="#onChoosePhoto"/>
+        <!-- Read-only (dez/2026): accounts here belong to a hospital sector,
+             not an individual, so only the CIAU admin can change a profile
+             picture now, for any account, from Gerenciar Usuários -- see
+             UserManagementController.onChangePhoto. This used to be a
+             self-service "Escolher imagem.../Salvar" pair, removed together
+             with this change. -->
+        <Label style="-fx-text-fill: #777777; -fx-font-size: 11px;" wrapText="true"
+               text="A foto de perfil só pode ser alterada por um administrador, na tela Usuários."/>
     </VBox>
 
     <VBox spacing="8">
         <Label text="Usuário logado" styleClass="subtitle"/>
         <Label fx:id="userInfoLabel"/>
     </VBox>
-
-    <Button text="Salvar" styleClass="primary-button" onAction="#onSave"/>
 </VBox>

@@ -25,15 +25,16 @@
 <BorderPane prefHeight="700" prefWidth="1250.0" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.hospital.harmonia.controller.CafeteriaController">
 
     <top>
-        <HBox alignment="CENTER_RIGHT" prefHeight="32.0" prefWidth="900.0" spacing="12.0" style="-fx-background-color: white;">
+        <HBox alignment="CENTER_LEFT" prefHeight="32.0" prefWidth="900.0" spacing="12.0" style="-fx-background-color: white;">
+            <padding>
+                <Insets top="16" right="24" bottom="8" left="24" />
+            </padding>
             <Button alignment="CENTER_RIGHT" onAction="#onBack" text="◀ Voltar">
             <font>
                <Font name="Microsoft YaHei UI" size="12.0" />
             </font>
-            <HBox.margin>
-               <Insets right="5.0" />
-            </HBox.margin>
          </Button>
+            <Label text="Refeitório" styleClass="title" />
         </HBox>
     </top>
 
@@ -96,7 +97,7 @@
                         </font>
                      </CheckBox>
                             <HBox alignment="CENTER_RIGHT" prefHeight="35.0" prefWidth="330.0" spacing="5.0">
-                                <Button fx:id="saveEmployeeButton" onAction="#onSaveEmployee" prefHeight="30.0" prefWidth="95.0" styleClass="secondary-button" stylesheets="@../css/styles.css" text="SALVAR" textFill="WHITE">
+                                <Button fx:id="saveEmployeeButton" onAction="#onSaveEmployee" prefHeight="30.0" prefWidth="95.0" styleClass="primary-button" stylesheets="@../css/styles.css" text="SALVAR">
                            <HBox.margin>
                               <Insets />
                            </HBox.margin>
@@ -104,7 +105,7 @@
                               <Font name="Microsoft YaHei UI" size="12.0" />
                            </font>
                         </Button>
-                                <Button onAction="#onClearEmployeeForm" prefHeight="30.0" prefWidth="95.0" styleClass="secondary-button" stylesheets="@../css/styles.css" text="LIMPAR" textFill="WHITE">
+                                <Button onAction="#onClearEmployeeForm" prefHeight="30.0" prefWidth="95.0" styleClass="secondary-button" stylesheets="@../css/styles.css" text="LIMPAR">
                            <font>
                               <Font name="Microsoft YaHei UI" size="12.0" />
                            </font>
@@ -301,7 +302,7 @@
                             <TextField fx:id="mealTimeField" prefHeight="30.0" prefWidth="330.0" promptText="HH:mm" />
                      <HBox alignment="CENTER" prefHeight="35.0" prefWidth="330.0" spacing="5.0">
                         <children>
-                           <Button fx:id="saveMealButton" onAction="#onSaveMeal" prefHeight="30.0" prefWidth="85.0" styleClass="secondary-button" stylesheets="@../css/styles.css" text="SALVAR" textFill="WHITE">
+                           <Button fx:id="saveMealButton" onAction="#onSaveMeal" prefHeight="30.0" prefWidth="85.0" styleClass="primary-button" stylesheets="@../css/styles.css" text="SALVAR">
                               <HBox.margin>
                                  <Insets />
                               </HBox.margin>
@@ -445,7 +446,7 @@
                   </rowConstraints>
                     </GridPane>
                     <HBox spacing="12.0">
-                        <Button onAction="#onSavePrices" styleClass="secondary-button" stylesheets="@../css/styles.css" text="Salvar Valores" textFill="WHITE">
+                        <Button onAction="#onSavePrices" styleClass="secondary-button" stylesheets="@../css/styles.css" text="Salvar Valores">
                      <font>
                         <Font name="Microsoft YaHei UI" size="12.0" />
                      </font></Button>
@@ -463,7 +464,7 @@
                      <Font name="Microsoft YaHei UI Bold" size="16.0" />
                   </font></Label>
                     <HBox alignment="CENTER_LEFT" spacing="8.0">
-                        <Button onAction="#onImportEmployees" styleClass="secondary-button" stylesheets="@../css/styles.css" text="Importar Colaboradores" textFill="WHITE">
+                        <Button onAction="#onImportEmployees" styleClass="secondary-button" stylesheets="@../css/styles.css" text="Importar Colaboradores">
                      <font>
                         <Font name="Microsoft YaHei UI" size="12.0" />
                      </font></Button>
@@ -478,7 +479,7 @@
                         <Insets right="12.0" />
                      </HBox.margin>
                   </Label>
-                        <Button onAction="#onImportMeals" styleClass="secondary-button" stylesheets="@../css/styles.css" text="Importar Refeições" textFill="WHITE">
+                        <Button onAction="#onImportMeals" styleClass="secondary-button" stylesheets="@../css/styles.css" text="Importar Refeições">
                      <font>
                         <Font name="Microsoft YaHei UI" size="12.0" />
                      </font></Button>

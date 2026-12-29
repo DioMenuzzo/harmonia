@@ -28,7 +28,7 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        User user = new User(1, USERNAME, PasswordUtil.hash(PASSWORD), Role.RH, "Usuario RH");
+        User user = new User(1, USERNAME, PasswordUtil.hash(PASSWORD), Role.USUARIO, "Usuario RH");
         service = new AuthService(new FakeUserDao(user));
     }
 
@@ -66,6 +66,11 @@ class AuthServiceTest {
         }
 
         @Override
+        public void updateRole(int userId, Role newRole) {
+            user.setRole(newRole);
+        }
+
+        @Override
         public List<User> findAll() {
             return List.of(user);
         }
@@ -81,9 +86,12 @@ class AuthServiceTest {
         }
 
         @Override
-        public void updateCredentials(int userId, String newUsername, String newPasswordHash) {
+        public void updateCredentials(int userId, String newUsername, String newDisplayName, String newPasswordHash) {
             if (newUsername != null) {
                 user.setUsername(newUsername);
+            }
+            if (newDisplayName != null) {
+                user.setDisplayName(newDisplayName);
             }
             if (newPasswordHash != null) {
                 user.setPasswordHash(newPasswordHash);

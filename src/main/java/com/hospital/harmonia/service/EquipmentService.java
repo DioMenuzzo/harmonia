@@ -3,16 +3,25 @@ package com.hospital.harmonia.service;
 import com.hospital.harmonia.dao.EquipmentDao;
 import com.hospital.harmonia.dao.impl.EquipmentDaoImpl;
 import com.hospital.harmonia.model.Equipment;
+import com.hospital.harmonia.util.FormUtil;
+import com.hospital.harmonia.util.ReportGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 public class EquipmentService {
 
@@ -52,6 +61,61 @@ public class EquipmentService {
 
     public Optional<Equipment> findById(int id) {
         return equipmentDao.findById(id);
+    }
+
+    /**
+     * Every record shipped to technical support within the given period
+     * (inclusive), regardless of active/inactive status -- a deactivated
+     * record is still part of the period's history, not excluded the way
+     * MealService excludes canceled meals from billing totals.
+     */
+    public List<Equipment> findByPeriod(LocalDate start, LocalDate end) {
+        return findAll().stream()
+                .filter(e -> e.getShippedDate() != null
+                        && !e.getShippedDate().isBefore(start)
+                        && !e.getShippedDate().isAfter(end))
+                .sorted(Comparator.comparing(Equipment::getShippedDate))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Generates the PDF report for the given period, using JasperReports.
+     * The .jrxml file lives at
+     * src/main/resources/reports/assistencia_tecnica_report.jrxml -- see
+     * MealService.generatePeriodReport for the same pattern applied to
+     * Refeitório's reports.
+     */
+    public File generatePeriodReport(LocalDate start, LocalDate end, File outputFile) throws Exception {
+        List<Equipment> equipments = findByPeriod(start, end);
+
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("startDate", FormUtil.DATE_FORMAT.format(start));
+        parameters.put("endDate", FormUtil.DATE_FORMAT.format(end));
+        parameters.put("quantity", equipments.size());
+        parameters.put("typeBreakdown", formatTypeBreakdown(equipments));
+        parameters.put("statusBreakdown", formatStatusBreakdown(equipments));
+
+        return ReportGenerator.generatePdf("/reports/assistencia_tecnica_report.jrxml", parameters, equipments, outputFile);
+    }
+
+    /** Quantity of records per equipment type, e.g. "Impressora: 3   Notebook: 2". */
+    private static String formatTypeBreakdown(List<Equipment> equipments) {
+        Map<String, Long> countByType = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (Equipment e : equipments) {
+            String type = (e.getEquipmentType() == null || e.getEquipmentType().isBlank())
+                    ? "Não informado" : e.getEquipmentType();
+            countByType.merge(type, 1L, Long::sum);
+        }
+        return countByType.entrySet().stream()
+                .map(entry -> entry.getKey() + ": " + entry.getValue())
+                .collect(Collectors.joining("   "));
+    }
+
+    /** Quantity still under repair (no return date yet) vs. already returned. */
+    private static String formatStatusBreakdown(List<Equipment> equipments) {
+        long emConserto = equipments.stream().filter(e -> e.getReturnedDate() == null).count();
+        long retornado = equipments.size() - emConserto;
+        return "Em conserto: " + emConserto + "   Retornado: " + retornado;
     }
 
     /**

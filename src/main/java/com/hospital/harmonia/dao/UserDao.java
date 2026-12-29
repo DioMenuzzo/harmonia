@@ -1,5 +1,6 @@
 package com.hospital.harmonia.dao;
 
+import com.hospital.harmonia.model.Role;
 import com.hospital.harmonia.model.User;
 
 import java.util.List;
@@ -8,6 +9,14 @@ import java.util.Optional;
 public interface UserDao {
     Optional<User> findByUsername(String username);
     void updateProfilePicture(int userId, String picturePath);
+
+    /**
+     * Changes which Role (RH/FINANCEIRO/CIAU) this account has. See Role's
+     * class comment for what a Role still gates today (only the Gerenciar
+     * Usuários screen itself, via canManageUsers) -- module access is a
+     * separate per-user setting (updatePermissions) untouched by this call.
+     */
+    void updateRole(int userId, Role newRole);
 
     /** All registered users (any role, active or inactive) -- feeds the user management screen. */
     List<User> findAll();
@@ -28,9 +37,9 @@ public interface UserDao {
     void updatePasswordHash(int userId, String newPasswordHash);
 
     /**
-     * Updates username and/or password hash for one user as a single atomic
-     * operation: either both changes are saved or neither is (see
-     * UserService.updateCredentials -- this is what it calls instead of
+     * Updates username, display name and/or password hash for one user as a
+     * single atomic operation: either every changed field is saved or none is
+     * (see UserService.updateCredentials -- this is what it calls instead of
      * updateUsername()/updatePasswordHash() one after the other, which could
      * leave a user with a new username but the old password if the second
      * call failed after the first had already committed). Pass null for
@@ -38,5 +47,5 @@ public interface UserDao {
      *
      * @throws IllegalArgumentException if the new username is already taken by another account
      */
-    void updateCredentials(int userId, String newUsername, String newPasswordHash);
+    void updateCredentials(int userId, String newUsername, String newDisplayName, String newPasswordHash);
 }

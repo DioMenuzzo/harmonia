@@ -10,7 +10,7 @@
     <packaging>jar</packaging>
 
     <name>Harmonia</name>
-    <description>Sistema modular: Refeitorio, Descarte de Ativos e Assistencia Tecnica</description>
+    <description>Sistema modular: Refeitorio, Assistencia Tecnica e Agenda Telefonica, com gestao de usuarios e log de auditoria</description>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
@@ -60,6 +60,23 @@
             <version>${postgres.version}</version>
         </dependency>
 
+        <!-- ============ SSPI support for pgjdbc (Windows/AD integrated
+             authentication against PostgreSQL, see DatabaseConfig.java).
+             Without this on the classpath, pgjdbc can't answer the server's
+             SSPI challenge and the connection fails. ============ -->
+        <dependency>
+            <groupId>com.github.waffle</groupId>
+            <artifactId>waffle-jna</artifactId>
+            <version>3.3.0</version>
+        </dependency>
+
+		<!-- ============ MongoDB Driver (log de auditoria) ============ -->
+		<dependency>
+		    <groupId>org.mongodb</groupId>
+		    <artifactId>mongodb-driver-sync</artifactId>
+		    <version>5.1.1</version>
+		</dependency>
+		
         <!-- ============ Connection pool (recommended for production) ============ -->
         <dependency>
             <groupId>com.zaxxer</groupId>

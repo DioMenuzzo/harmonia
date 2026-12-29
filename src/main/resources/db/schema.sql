@@ -7,7 +7,7 @@
 --   2. Rode este arquivo:  psql -U postgres -d sysgest_hospital -f schema.sql
 --
 -- Este script cria as tabelas dos 3 módulos + tabela de usuários/login e
--- já insere os 3 usuários iniciais (RH, Financeiro, CIAU) com senhas de
+-- já insere os 2 usuários iniciais (Usuário, Administrador) com senhas de
 -- EXEMPLO que devem ser trocadas assim que possível.
 -- =====================================================================
 
@@ -20,15 +20,17 @@
 -- ---------------------------------------------------------------------
 -- MÓDULO: LOGIN / USUÁRIOS
 -- ---------------------------------------------------------------------
--- perfil (RH/FINANCEIRO/CIAU) is now just a label -- actual module access is
--- the acesso_* columns below, editable per account on the Gerenciar
--- Usuários screen (see Role.java's class comment for why this changed).
--- perfil still exclusively gates that screen itself (CIAU only).
+-- perfil (USUARIO/ADMINISTRADOR -- dez/2026: antes era RH/FINANCEIRO/CIAU,
+-- ver db/migrations/2026-12-29_simplificar_perfis.sql) is now just a label --
+-- actual module access is the acesso_* columns below, editable per account
+-- on the Gerenciar Usuários screen (see Role.java's class comment for why
+-- this changed). perfil still exclusively gates that screen itself
+-- (ADMINISTRADOR only).
 CREATE TABLE IF NOT EXISTS usuarios (
     id                            SERIAL PRIMARY KEY,
     nome_usuario                  VARCHAR(50)  NOT NULL UNIQUE,
     senha_hash                    VARCHAR(100) NOT NULL,           -- hash BCrypt, nunca texto puro
-    perfil                        VARCHAR(20)  NOT NULL CHECK (perfil IN ('RH', 'FINANCEIRO', 'CIAU')),
+    perfil                        VARCHAR(20)  NOT NULL CHECK (perfil IN ('USUARIO', 'ADMINISTRADOR')),
     nome_exibicao                 VARCHAR(100) NOT NULL,
     caminho_foto_perfil           VARCHAR(255),
     ativo                         BOOLEAN      NOT NULL DEFAULT TRUE,
@@ -136,6 +138,21 @@ CREATE TABLE IF NOT EXISTS precos_refeicao (
 -- Agenda, CIAU -> os três), então ninguém perde acesso por causa da
 -- migração -- os ajustes finos (dar Agenda para alguém do RH, por
 -- exemplo) ficam por conta do CIAU depois, pela tela Gerenciar Usuários.
+-- (CIAU era o nome do perfil administrador até a simplificação abaixo.)
+-- =====================================================================
+
+-- =====================================================================
+-- MIGRAÇÃO 2026-12-29: simplificação dos perfis -- num banco que já existe
+-- com perfil RH/FINANCEIRO/CIAU (o CHECK acima já está com os valores
+-- novos, mas uma tabela já existente não é tocada pelo CREATE TABLE IF NOT
+-- EXISTS). Script separado, também executável como está:
+--
+--   db/migrations/2026-12-29_simplificar_perfis.sql
+--
+-- Ele renomeia RH e FINANCEIRO para USUARIO (os dois já não significavam
+-- nada de diferente um do outro desde que o acesso a módulo virou por
+-- conta, não por perfil -- ver Role.java) e CIAU para ADMINISTRADOR, e
+-- troca o CHECK da coluna perfil para só aceitar os 2 valores novos.
 -- =====================================================================
 
 -- =====================================================================
@@ -287,21 +304,20 @@ CREATE INDEX IF NOT EXISTS idx_contatos_agenda_categoria ON contatos_agenda (cat
 -- ~35 sugestões extraídas da planilha antiga).
 
 -- =====================================================================
--- DADOS INICIAIS: 3 usuários de exemplo
+-- DADOS INICIAIS: 2 usuários de exemplo
 -- As senhas abaixo são HASHES BCrypt da senha "mudar123" (apenas para o
 -- primeiro acesso). TROQUE essas senhas assim que o sistema estiver no ar.
 -- Para gerar um novo hash, use PasswordUtil.hash("novaSenha") em um teste
 -- Java rápido, ou a classe utilitária em util/PasswordUtil.java.
 -- =====================================================================
--- acesso_* preenchido aqui só para estes 3 usuários de exemplo terem, de
--- cara, o mesmo acesso que o perfil deles sempre deu -- num banco já em
--- uso, é a migração de permissões (acima) que faz esse mesmo preenchimento
--- para as contas reais já cadastradas.
+-- acesso_* preenchido aqui só para estes 2 usuários de exemplo terem, de
+-- cara, algum acesso para testar -- num banco já em uso, é a migração de
+-- permissões (acima) que faz esse mesmo preenchimento para as contas reais
+-- já cadastradas.
 INSERT INTO usuarios (nome_usuario, senha_hash, perfil, nome_exibicao,
                        acesso_refeitorio, acesso_agenda_telefonica, acesso_assistencia_tecnica) VALUES
-    ('rh.usuario',         '$2a$12$CwTycUXWue0Thq9StjUM0uJ8Q4z9y5G0Q5Q5Q5Q5Q5Q5Q5Q5Q5Q5', 'RH',         'Recursos Humanos', TRUE,  FALSE, FALSE),
-    ('financeiro.usuario', '$2a$12$CwTycUXWue0Thq9StjUM0uJ8Q4z9y5G0Q5Q5Q5Q5Q5Q5Q5Q5Q5Q5', 'FINANCEIRO', 'Financeiro',       FALSE, TRUE,  FALSE),
-    ('ciau.usuario',       '$2a$12$CwTycUXWue0Thq9StjUM0uJ8Q4z9y5G0Q5Q5Q5Q5Q5Q5Q5Q5Q5Q5', 'CIAU',       'CIAU',             TRUE,  TRUE,  TRUE)
+    ('usuario.exemplo',      '$2a$12$CwTycUXWue0Thq9StjUM0uJ8Q4z9y5G0Q5Q5Q5Q5Q5Q5Q5Q5Q5Q5', 'USUARIO',      'Usuário',      TRUE,  FALSE, FALSE),
+    ('administrador.exemplo','$2a$12$CwTycUXWue0Thq9StjUM0uJ8Q4z9y5G0Q5Q5Q5Q5Q5Q5Q5Q5Q5Q5', 'ADMINISTRADOR','Administrador', TRUE,  TRUE,  TRUE)
 ON CONFLICT (nome_usuario) DO NOTHING;
 
 -- ATENÇÃO: os hashes acima são apenas ILUSTRATIVOS (formato correto do BCrypt,

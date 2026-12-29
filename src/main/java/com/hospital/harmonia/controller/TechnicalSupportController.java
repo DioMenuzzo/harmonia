@@ -223,9 +223,13 @@ public class TechnicalSupportController implements Initializable {
     @FXML private ComboBox<String> equipmentFilterStatusCombo;
     @FXML private ComboBox<String> equipmentFilterActiveCombo;
 
+    // --- Report (period) ---
+    @FXML private DatePicker reportStartDatePicker;
+    @FXML private DatePicker reportEndDatePicker;
+    @FXML private Label reportStatusLabel;
+
     // --- Table ---
     @FXML private TableView<Equipment> equipmentTable;
-    @FXML private TableColumn<Equipment, Integer> idColumn;
     @FXML private TableColumn<Equipment, String> typeColumn;
     @FXML private TableColumn<Equipment, String> modelColumn;
     @FXML private TableColumn<Equipment, String> brandColumn;
@@ -367,12 +371,20 @@ public class TechnicalSupportController implements Initializable {
     private void configureDatePickers() {
         FormUtil.configureDateFormat(shippedDatePicker);
         FormUtil.configureDateFormat(returnedDatePicker);
+
+        FormUtil.configureDateFormat(reportStartDatePicker);
+        FormUtil.configureDateFormat(reportEndDatePicker);
+        // Equipment can stay out for repair much longer than a meal period,
+        // so default to the last 30 days instead of Refeitório's last 7 --
+        // still just a starting point, the user can pick any range.
+        LocalDate today = LocalDate.now();
+        reportStartDatePicker.setValue(today.minusDays(30));
+        reportEndDatePicker.setValue(today);
     }
 
     // ================= TABLE =================
 
     private void configureTable() {
-        idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
         typeColumn.setCellValueFactory(new PropertyValueFactory<>("equipmentType"));
         modelColumn.setCellValueFactory(new PropertyValueFactory<>("model"));
         brandColumn.setCellValueFactory(new PropertyValueFactory<>("brand"));
@@ -675,6 +687,47 @@ public class TechnicalSupportController implements Initializable {
         }
         equipmentService.activate(selected.getId());
         loadEquipment();
+    }
+
+    // ================= REPORT =================
+
+    /**
+     * Generates a PDF report listing every equipment record shipped to
+     * technical support within the chosen period (by shipped date), with
+     * its current repair status and warranty -- same FileChooser +
+     * JasperReports flow as Refeitório's period report (see
+     * CafeteriaController.onGenerateReport / MealService.generatePeriodReport).
+     */
+    @FXML
+    private void onGenerateReport() {
+        LocalDate start = reportStartDatePicker.getValue();
+        LocalDate end = reportEndDatePicker.getValue();
+        if (start == null || end == null) {
+            AlertUtil.warning("Período inválido", "Informe as duas datas do período.");
+            return;
+        }
+        if (end.isBefore(start)) {
+            AlertUtil.warning("Período inválido", "A data final não pode ser anterior à data inicial.");
+            return;
+        }
+
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Salvar relatório como...");
+        chooser.setInitialFileName("relatorio_assistencia_tecnica_" + start + "_a_" + end + ".pdf");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF", "*.pdf"));
+        File destination = chooser.showSaveDialog(App.getMainStage());
+        if (destination == null) {
+            return;
+        }
+
+        try {
+            equipmentService.generatePeriodReport(start, end, destination);
+            reportStatusLabel.setText("Relatório gerado com sucesso em: " + destination.getAbsolutePath());
+        } catch (Exception e) {
+            log.error("Failed to generate technical support report for period {} - {}", start, end, e);
+            reportStatusLabel.setText("Falha ao gerar relatório.");
+            AlertUtil.error("Erro ao gerar relatório", e.getMessage());
+        }
     }
 
     @FXML

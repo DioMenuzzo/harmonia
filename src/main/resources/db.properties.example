@@ -5,19 +5,29 @@
 # values for your environment. The real "db.properties" must NEVER be
 # committed -- it is already excluded in .gitignore.
 #
+# PRODUCTION (hospital workstations): db.url below is only a last-resort
+# fallback. The real database location is normally read from a small
+# shared file on the hospital's network share (db.host/db.port/db.name),
+# so that moving the database server only requires editing that ONE file
+# instead of reconfiguring every workstation -- see
+# DatabaseConfig.resolveMainDbUrl() / DEFAULT_SHARED_CONFIG_PATH.
+#
 # Safer alternative for shared/production environments: set the
-# DB_URL, DB_USER, DB_PASSWORD (and EXTERNAL_DB_*) environment variables
-# instead -- they take priority over this file. See DatabaseConfig.java.
+# DB_URL, DB_USER, DB_PASSWORD (and MONGO_URI, MONGO_DATABASE) environment
+# variables instead -- they take priority over both the shared file and
+# this one, useful for a one-off override while troubleshooting a single
+# station. See DatabaseConfig.java/MongoConfig.java.
 # =====================================================================
 
-db.url=jdbc:postgresql://localhost:5432/sysgest_hospital
+db.url=jdbc:postgresql://localhost:5432/harmonia
 db.user=postgres
 db.password=changeme
 db.pool.maxSize=10
 db.pool.minIdle=2
 
-# External database used by the Asset Disposal module (e.g. the hospital's
-# existing asset-management system).
-external.db.url=jdbc:postgresql://localhost:5432/db1
-external.db.user=changeme
-external.db.password=changeme
+# MongoDB used by the audit log (see AuditLogService/MongoConfig) -- records
+# who did what on sensitive user-management actions (account deactivation/
+# reactivation, module-permission changes, credential changes). A write
+# failure here never blocks the original action (see AuditLogService).
+mongo.uri=mongodb://localhost:27017
+mongo.database=harmonia_audit

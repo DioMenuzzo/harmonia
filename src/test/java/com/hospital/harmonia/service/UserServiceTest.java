@@ -28,10 +28,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The main thing under test is that updateCredentials() goes through
  * UserDao.updateCredentials as a SINGLE atomic call instead of the old
  * updateUsername()+updatePasswordHash() pair -- see
- * updatesBothFieldsThroughOneAtomicCall below and UserDaoImpl.updateCredentials's
- * Javadoc for the bug this replaced (a username change could commit while a
- * failing password change didn't, with a single "update failed" message that
- * didn't reveal the account was left half-changed).
+ * updatesAllThreeFieldsThroughOneAtomicCall below and
+ * UserDaoImpl.updateCredentials's Javadoc for the bug this replaced (a
+ * username change could commit while a failing password change didn't, with
+ * a single "update failed" message that didn't reveal the account was left
+ * half-changed). Display name was added as a third optional field in
+ * dez/2026 (previously only settable at registration) -- same null/blank =
+ * "keep unchanged" convention as username/password.
  */
 class UserServiceTest {
 
@@ -41,59 +44,79 @@ class UserServiceTest {
     @BeforeEach
     void setUp() {
         fakeDao = new FakeUserDao();
-        fakeDao.users.add(new User(1, "rh.usuario", PasswordUtil.hash("SenhaAntiga1!"), Role.RH, "Usuario RH"));
+        fakeDao.users.add(new User(1, "rh.usuario", PasswordUtil.hash("SenhaAntiga1!"), Role.USUARIO, "Usuario RH"));
         service = new UserService(fakeDao);
     }
 
     @Test
-    void updateCredentials_changesOnlyTheUsernameWhenPasswordIsBlank() {
-        service.updateCredentials(1, "rh.novo", "  ");
+    void updateCredentials_changesOnlyTheUsernameWhenOthersAreBlank() {
+        service.updateCredentials(1, "rh.novo", null, "  ");
 
         assertEquals(1, fakeDao.updateCredentialsCallCount);
         assertEquals("rh.novo", fakeDao.lastNewUsername);
+        assertNull(fakeDao.lastNewDisplayName, "a blank/null display name must be treated as \"keep unchanged\"");
         assertNull(fakeDao.lastNewPasswordHash, "a blank password must be treated as \"keep unchanged\", not hashed");
     }
 
     @Test
-    void updateCredentials_changesOnlyThePasswordWhenUsernameIsBlank() {
-        service.updateCredentials(1, null, "SenhaNova1!");
+    void updateCredentials_changesOnlyThePasswordWhenOthersAreBlank() {
+        service.updateCredentials(1, null, null, "SenhaNova1!");
 
         assertEquals(1, fakeDao.updateCredentialsCallCount);
         assertNull(fakeDao.lastNewUsername, "a blank/null username must be treated as \"keep unchanged\"");
+        assertNull(fakeDao.lastNewDisplayName);
         assertNotEquals("SenhaNova1!", fakeDao.lastNewPasswordHash, "the plain password must never reach the DAO");
         assertTrue(PasswordUtil.verify("SenhaNova1!", fakeDao.lastNewPasswordHash));
     }
 
     @Test
-    void updateCredentials_changesBothFieldsThroughOneAtomicCall() {
-        service.updateCredentials(1, "rh.novo", "SenhaNova1!");
+    void updateCredentials_changesOnlyTheDisplayNameWhenOthersAreBlank() {
+        service.updateCredentials(1, "  ", "Novo Nome", null);
+
+        assertEquals(1, fakeDao.updateCredentialsCallCount);
+        assertNull(fakeDao.lastNewUsername);
+        assertEquals("Novo Nome", fakeDao.lastNewDisplayName);
+        assertNull(fakeDao.lastNewPasswordHash);
+    }
+
+    @Test
+    void updateCredentials_changesAllThreeFieldsThroughOneAtomicCall() {
+        service.updateCredentials(1, "rh.novo", "Novo Nome", "SenhaNova1!");
 
         assertEquals(1, fakeDao.updateCredentialsCallCount,
-                "both fields must be saved through a single DAO call, not two separate ones");
+                "every field must be saved through a single DAO call, not separate ones");
         assertEquals("rh.novo", fakeDao.lastNewUsername);
+        assertEquals("Novo Nome", fakeDao.lastNewDisplayName);
         assertTrue(PasswordUtil.verify("SenhaNova1!", fakeDao.lastNewPasswordHash));
     }
 
     @Test
     void updateCredentials_trimsTheNewUsernameBeforeSaving() {
-        service.updateCredentials(1, "  rh.novo  ", null);
+        service.updateCredentials(1, "  rh.novo  ", null, null);
         assertEquals("rh.novo", fakeDao.lastNewUsername);
     }
 
     @Test
-    void updateCredentials_treatsNullAndBlankAsNoChangeToEitherField() {
-        service.updateCredentials(1, "", "   ");
+    void updateCredentials_trimsTheNewDisplayNameBeforeSaving() {
+        service.updateCredentials(1, null, "  Novo Nome  ", null);
+        assertEquals("Novo Nome", fakeDao.lastNewDisplayName);
+    }
+
+    @Test
+    void updateCredentials_treatsNullAndBlankAsNoChangeToAnyField() {
+        service.updateCredentials(1, "", "   ", "   ");
 
         assertEquals(1, fakeDao.updateCredentialsCallCount);
         assertNull(fakeDao.lastNewUsername);
+        assertNull(fakeDao.lastNewDisplayName);
         assertNull(fakeDao.lastNewPasswordHash);
     }
 
     @Test
     void updateCredentials_propagatesADuplicateUsernameAsIllegalArgument() {
-        fakeDao.users.add(new User(2, "financeiro.usuario", PasswordUtil.hash("Outra1!"), Role.FINANCEIRO, "Usuario FIN"));
+        fakeDao.users.add(new User(2, "financeiro.usuario", PasswordUtil.hash("Outra1!"), Role.USUARIO, "Usuario FIN"));
         assertThrows(IllegalArgumentException.class,
-                () -> service.updateCredentials(1, "financeiro.usuario", null));
+                () -> service.updateCredentials(1, "financeiro.usuario", null, null));
     }
 
     @Test
@@ -106,6 +129,7 @@ class UserServiceTest {
         final List<User> users = new ArrayList<>();
         int updateCredentialsCallCount = 0;
         String lastNewUsername;
+        String lastNewDisplayName;
         String lastNewPasswordHash;
 
         @Override
@@ -116,6 +140,11 @@ class UserServiceTest {
         @Override
         public void updateProfilePicture(int userId, String picturePath) {
             byId(userId).setProfilePicturePath(picturePath);
+        }
+
+        @Override
+        public void updateRole(int userId, Role newRole) {
+            byId(userId).setRole(newRole);
         }
 
         @Override
@@ -134,9 +163,10 @@ class UserServiceTest {
         }
 
         @Override
-        public void updateCredentials(int userId, String newUsername, String newPasswordHash) {
+        public void updateCredentials(int userId, String newUsername, String newDisplayName, String newPasswordHash) {
             updateCredentialsCallCount++;
             lastNewUsername = newUsername;
+            lastNewDisplayName = newDisplayName;
             lastNewPasswordHash = newPasswordHash;
 
             // Same conflict rule UserDaoImpl enforces via the database's unique
@@ -154,6 +184,9 @@ class UserServiceTest {
             User user = byId(userId);
             if (newUsername != null) {
                 user.setUsername(newUsername);
+            }
+            if (newDisplayName != null) {
+                user.setDisplayName(newDisplayName);
             }
             if (newPasswordHash != null) {
                 user.setPasswordHash(newPasswordHash);
