@@ -1,5 +1,7 @@
 # Harmonia
 
+> Leia em português: [README.pt-BR.md](README.pt-BR.md)
+
 A modular desktop management system built for a hospital's cafeteria,
 equipment technical-support, and internal phone-directory workflows.
 
